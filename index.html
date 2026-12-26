@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EC25C01 Electron Devices Lab</title>
+<meta name="claude:search" content="Interactive electron devices practical page with simulated characteristic curves for diode, Zener, BJT, JFET, MOSFET, SCR and UJT. Students adjust voltages, record readings, follow procedures and check viva answers on a graph-paper layout.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f8f5;--card:#fff;--ink:#14284b;--grid:#cfe3d6;--line:#9dbdab;--trace:#c4283c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1d1a;--card:#152824;--ink:#e3efe9;--grid:#24403a;--line:#466b60;--trace:#ff7a85}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1d1a;--card:#152824;--ink:#e3efe9;--grid:#24403a;--line:#466b60;--trace:#ff7a85}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 48px}
+h1,h2{font-family:"IBM Plex Serif",Georgia,serif;line-height:1.25}h1{margin:0}h2{font-size:1.3rem;margin:20px 0 6px}
+h3{font-size:1rem;margin:20px 0 4px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0;border-bottom:2px solid var(--line);padding-bottom:12px}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg{display:block;width:100%;height:auto;background:var(--card);border:1px solid var(--line)}
+svg text{fill:var(--ink);font-size:12px}
+label{display:block;margin-top:10px}input[type=range]{width:100%;accent-color:var(--trace)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid var(--line);padding:4px 8px;text-align:right}
+details{border-bottom:1px solid var(--grid);padding:8px 0}summary{cursor:pointer}
+#num{font:inherit;width:8em;padding:4px 8px;margin-top:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}#now{font-size:1.25rem;font-weight:600;color:var(--trace)}#circ{margin-top:10px}#circ path{fill:none;stroke:var(--ink);stroke-width:1.6}#circ circle,#circ rect{fill:var(--card);stroke:var(--ink);stroke-width:1.6}
+#circ.run path{stroke-dasharray:9 3;animation:flow .5s linear infinite}@keyframes flow{to{stroke-dashoffset:-12}}@media(prefers-reduced-motion:reduce){#circ.run path{animation:none}}
+#now{display:flex;flex-wrap:wrap;gap:10px}#now span{flex:1;min-width:200px;background:#0c1f14;color:#7dffa6;padding:8px 14px;border-radius:6px;font:600 1.5rem/1.3 ui-monospace,monospace}#now small{display:block;font-size:.8rem}button:disabled{opacity:.4}
+@media print{nav,.row,input,label{display:none}}
+</style></head><body><main>
+<h1>Electron Devices Lab</h1>
+<div>EC25C01. The curves are simulated from simplified models, so enter your own bench readings in your record.</div>
+<nav id="nav" aria-label="Experiments"></nav>
+<h2 id="title"></h2><p id="aim"></p>
+<div class="row" id="modes"></div>
+<svg id="circ" viewBox="0 0 600 230" role="img" aria-label="Circuit diagram with live meter readings"></svg>
+<div class="row"><button id="pwr" aria-pressed="false">Power: off</button><button data-n="-10">Coarse −</button><button data-n="-1">Fine −</button><button data-n="1">Fine +</button><button data-n="10">Coarse +</button></div>
+<label>Type an exact value: <input type="number" id="num" step="any"></label>
+<svg id="plot" viewBox="0 0 600 360" role="img"></svg>
+<label><span id="xl"></span><input type="range" id="x"></label>
+<label id="pw"><span id="pl"></span><input type="range" id="p"></label>
+<p id="now" aria-live="polite"></p>
+<div class="row"><button id="sim">Run simulation</button><button id="rec">Record reading</button><button id="all">Fill 11 readings</button><button id="clr">Clear readings</button></div>
+<div class="scroll" id="tab"></div>
+<h3>Apparatus</h3><p id="app"></p>
+<h3>Connections</h3><p id="con"></p>
+<h3>Procedure</h3><ol id="proc"></ol>
+<h3>Result</h3><p id="res"></p>
+<h3>Viva questions</h3><div id="viva"></div>
+</main><script>
+const {exp,min,max,pow}=Math;
+function diode(v,r=1){let a=0,b=min(v,1);for(let i=0;i<50;i++){const m=(a+b)/2;(1e-6*(exp(m/.0468)-1)*r+m>v)?b=m:a=m}return a}
+const sq=(vg,vt,k,vds)=>{const o=vg-vt;return o<=0?0:vds<o?k*(o*vds-vds*vds/2):k*o*o/2};
+// mode: [name, x label, y label, xmax, ymax, param [label,min,max,step,value] or null, point(x,p)->[X,Y]]
+const E=[
+{t:"PN diode",h:"PN junction diode characteristics",a:"To plot the forward and reverse bias characteristics of a PN junction diode.",
+m:[["Forward bias","Supply voltage (V)","Forward current (mA)",10,10,null,s=>{const v=diode(s);return[v,s-v]},[1,"Forward voltage (V)"]],
+["Reverse bias","Reverse voltage (V)","Reverse current (µA)",30,.1,null,v=>[v,.03*(1-exp(-v/.05))+.0005*v]]],
+ap:"1N4007 diode, 1 kΩ resistor, 0–30 V supply, ammeter (0–30 mA), voltmeter (0–2 V), breadboard.",c:"Supply + → 1 kΩ → ammeter → diode anode; cathode → supply −. Voltmeter across the diode. For reverse bias, reverse the diode and use a microammeter.",
+pr:["Connect the circuit with the supply at zero.","Raise the supply in small steps and note diode voltage and current.","Reverse the diode, raise the supply and note the leakage current.","Plot both curves; mark the knee."],r:"The diode conducts appreciably above about 0.6–0.7 V (silicon).",
+q:[["What is cut-in voltage?","The forward voltage above which current rises sharply, about 0.7 V for silicon."],["Why is the series resistor needed?","It limits the current and protects the diode."]]},
+{t:"Zener",h:"Zener diode characteristics and regulator",a:"To plot forward and reverse characteristics of a 5.6 V Zener diode and study it as a regulator.",
+m:[["Forward bias","Supply voltage (V)","Forward current (mA)",10,20,null,s=>{const v=diode(s,.47);return[v,(s-v)/.47]},[1,"Forward voltage (V)"]],
+["Reverse bias","Supply voltage (V)","Zener current (mA)",12,15,null,s=>{const i=s>5.6?(s-5.6)/.475:0;return[min(s,5.6)+.005*i,i]},[8,"Reverse voltage (V)"]],
+["Regulator","Input voltage (V)","Output voltage (V)",15,8,["Load resistance (Ω)",100,2000,50,1000],(v,r)=>[v,min(v*r/(r+470),5.6)]]],
+ap:"5.6 V Zener, 470 Ω resistor, decade resistance box, 0–30 V supply, voltmeter.",c:"Supply + → 470 Ω → Zener cathode; anode → supply −. Load across the Zener, voltmeter across the load. For characteristics, remove the load, add a series ammeter, and turn the Zener round for forward bias.",
+pr:["Forward and reverse: vary the supply, note Zener voltage and current.","Keep the load fixed, vary the input and note the output.","Keep the input fixed, vary the load and note the output.","Plot both sets of readings."],r:"Output stays near 5.6 V once the Zener is in breakdown.",
+q:[["How is a Zener connected for regulation?","In reverse bias, in parallel with the load."],["Why does a small load resistance stop regulation?","The load takes so much current that the voltage across the Zener falls below breakdown."]]},
+{t:"BJT",h:"BJT common emitter characteristics",a:"To plot input and output characteristics of an NPN transistor in CE mode.",
+m:[["Output","V_CE (V)","I_C (mA)",12,14,["I_B (µA)",0,80,10,40],(v,i)=>[v,.15*i*(1-exp(-v/.15))*(1+v/100)]],
+["Input","V_BE (V)","I_B (µA)",.8,100,["V_CE (V)",1,10,1,5],(v,c)=>[v,min(100,40*exp((v-.7-.003*(c-5))/.04))]]],
+ap:"BC107, resistors 100 kΩ and 1 kΩ, two 0–30 V supplies, two ammeters (µA and mA), two voltmeters.",c:"V_BB → 100 kΩ → µA meter → base. V_CC → 1 kΩ → mA meter → collector. Emitter to common ground.",
+pr:["Input: hold V_CE constant, vary V_BB, note V_BE and I_B.","Output: hold I_B constant, vary V_CC, note V_CE and I_C.","Repeat for other fixed values and plot the families."],r:"Find input resistance ΔV_BE/ΔI_B, output resistance ΔV_CE/ΔI_C and gain β = ΔI_C/ΔI_B.",
+q:[["What is the Early effect?","Base width narrows as collector reverse bias rises, so collector current increases slightly."],["Name the regions of operation.","Cut-off, active and saturation."]]},
+{t:"JFET",h:"JFET drain and transfer characteristics",a:"To plot the characteristics of an N-channel JFET and find its parameters.",
+m:[["Drain","V_DS (V)","I_D (mA)",15,12,["V_GS (V)",-4,0,.5,-1],(v,g)=>[v,sq(g,-4,1.25,v)]],
+["Transfer","V_GS (V)","I_D (mA)",0,12,null,v=>[v,sq(v,-4,1.25,10)],null,-4]],
+ap:"BFW10, two 0–30 V supplies, two voltmeters, ammeter (0–30 mA).",c:"V_DD → mA meter → drain; source to ground. Gate to the negative terminal of V_GG, its positive terminal to ground.",
+pr:["Drain: fix V_GS, vary V_DS, note I_D.","Transfer: fix V_DS, make V_GS more negative, note I_D.","Plot and find I_DSS and pinch-off voltage."],r:"Find r_d = ΔV_DS/ΔI_D, g_m = ΔI_D/ΔV_GS and μ = r_d × g_m.",
+q:[["What is pinch-off voltage?","The voltage at which the channel pinches off and drain current saturates."],["Why is a JFET voltage controlled?","The gate voltage sets the drain current, with almost no gate current."]]},
+{t:"MOSFET",h:"MOSFET: enhancement and depletion modes",a:"To plot drain and transfer characteristics of enhancement and depletion type N-channel MOSFETs.",
+m:[["Enhancement drain","V_DS (V)","I_D (mA)",10,20,["V_GS (V)",0,6,.5,4],(v,g)=>[v,sq(g,2,2,v)]],
+["Enhancement transfer","V_GS (V)","I_D (mA)",6,20,null,v=>[v,sq(v,2,2,10)]],
+["Depletion drain","V_DS (V)","I_D (mA)",10,30,["V_GS (V)",-3,2,.5,0],(v,g)=>[v,sq(g,-3,2,v)]],
+["Depletion transfer","V_GS (V)","I_D (mA)",2,30,null,v=>[v,sq(v,-3,2,10)],null,-3]],
+ap:"2N7000 (enhancement), DN2540 (depletion), 1 kΩ gate resistor, two 0–30 V supplies, two voltmeters, ammeter.",c:"V_GG → 1 kΩ → gate. V_DD → mA meter → drain. Source to common ground.",
+pr:["Drain: fix V_GS above threshold, vary V_DS, note I_D.","Transfer: fix V_DS, vary V_GS, note I_D.","Plot and mark the threshold voltage."],r:"Enhancement type conducts only above its threshold (2 V here). Depletion type conducts at V_GS = 0 and cuts off at a negative voltage (−3 V here).",
+q:[["Enhancement versus depletion mode?","Enhancement needs gate voltage to form a channel; depletion has a channel already."],["Why is input resistance very high?","An oxide layer insulates the gate."]]},
+{t:"SCR",h:"SCR V–I characteristics",a:"To plot the forward characteristics of an SCR and observe the effect of gate current.",
+m:[["Forward","Supply voltage (V)","Anode current (mA)",40,40,["Gate current (mA)",0,10,1,4],(s,g)=>{const on=s>=max(2,30-2.5*g);return on?[1,s-1]:[s,.01*s]}]],xm:40,xu:"Anode to cathode voltage (V)",
+ap:"TYN612, two 0–30 V supplies (series them above 30 V), 1 kΩ resistors, milliammeters, voltmeter.",c:"Supply → 1 kΩ → mA meter → anode; cathode to ground. Gate supply → 1 kΩ → mA meter → gate.",
+pr:["Set a gate current.","Raise the anode supply until the SCR fires; note the breakover voltage.","Repeat with a higher gate current. Also note the holding current."],r:"Breakover voltage falls as gate current rises.",
+q:[["Latching and holding current?","Latching current is needed to stay on just after triggering; holding current is the minimum to remain on."],["Can the gate turn an SCR off?","No. Anode current must fall below the holding current."]]},
+{t:"UJT",h:"UJT emitter characteristics",a:"To plot the emitter characteristics of a UJT and find the intrinsic stand-off ratio.",
+m:[["Emitter","Emitter current (mA)","Emitter voltage (V)",15,15,["V_BB (V)",5,20,1,10],(i,b)=>{const p=.65*b+.7;return[i,i<=.05?p*i/.05:i<=5?2+(p-2)*pow(1-(i-.05)/4.95,2):2+.12*(i-5)]}]],
+ap:"2N2646, two 0–30 V supplies, 1 kΩ resistor, ammeter, two voltmeters.",c:"V_EE → 1 kΩ → mA meter → emitter. V_BB across B2 (+) and B1 (ground).",
+pr:["Fix V_BB.","Increase V_EE gradually, noting I_E and V_E.","Mark the peak and valley points."],r:"η = (V_P − V_D)/V_BB, with V_D ≈ 0.7 V.",
+q:[["Why is a UJT used in relaxation oscillators?","Its negative resistance region lets a capacitor discharge repeatedly."],["Typical range of η?","About 0.5 to 0.8."]]}];
+const $=id=>document.getElementById(id);
+let t=0,on=false,L=false,e=0,m=0,R={};try{R=JSON.parse(localStorage.getItem("lab2"))||{}}catch{}
+const save=()=>{try{localStorage.setItem("lab2",JSON.stringify(R))}catch{}};
+const f=n=>+n.toFixed(2);
+function btn(box,list,on,fn){box.replaceChildren(...list.map((n,i)=>{const b=document.createElement("button");b.textContent=n;b.setAttribute("aria-pressed",i==on);b.onclick=()=>fn(i);return b}))}
+function stop(){clearInterval(t);t=0;$("sim").textContent="Run simulation";$("circ").classList.remove("run")}
+function out(x,p){if(!on){L=false;return[0,0]}const c=E[e].m[m][6](x,p);if(e!=5)return c;if(x>=max(2,30-2.5*p))L=true;if(x<6)L=false;return L?[1,x-1]:c}
+function power(v){on=v;const b=$("pwr");b.textContent="Power: "+(v?"on":"off");b.setAttribute("aria-pressed",v)}
+function load(){stop();L=false;const E0=E[e],M=E0.m[m],P=M[5],x=$("x"),p=$("p");
+btn($("nav"),E.map(q=>q.t),e,i=>{e=i;m=0;load()});
+btn($("modes"),E0.m.length>1?E0.m.map(q=>q[0]):[],m,i=>{m=i;load()});
+$("title").textContent=E0.h;$("aim").textContent=E0.a;
+x.min=M[8]||0;x.max=M[3];x.step=(x.max-x.min)/200;x.value=+x.min+(x.max-x.min)*.5;
+$("pw").hidden=!P;if(P){p.min=P[1];p.max=P[2];p.step=P[3];p.value=P[4]}
+$("app").textContent=E0.ap;$("con").textContent=E0.c;$("res").textContent=E0.r;
+$("proc").innerHTML=E0.pr.map(s=>`<li>${s}</li>`).join("");
+$("viva").innerHTML=E0.q.map(([q,a])=>`<details><summary>${q}</summary>${a}</details>`).join("");draw()}
+const W=d=>`<path d="${d}"/>`,T=(x,y,s)=>`<text x="${x}" y="${y}" text-anchor="middle">${s}</text>`,
+Rs=(x,y,s)=>`<rect x="${x-24}" y="${y-8}" width="48" height="16"/>`+T(x,y-14,s),
+Mt=(x,y,l,v,q=l=="V"?"t":"l")=>{const h=q=="l"||q=="r",d=q=="l"||q=="t"?1:-1;return `<circle cx="${x}" cy="${y}" r="15"/>`+T(x,y+4,l)+T(x,y-20,v)+(h?T(x-22*d,y+16,"+")+T(x+22*d,y+16,"−"):T(x+24,y+4-12*d,"+")+T(x+24,y+4+12*d,"−"))},
+Sr=(x,y,s,rv)=>`<circle cx="${x}" cy="${y}" r="17"/>`+T(x,y-3,rv?"−":"+")+T(x,y+12,rv?"+":"−")+T(x,y+34,s);
+function circuit(c,x,p){const n=v=>f(v);let s="";
+if(e<2){const reg=e&&m==2,up=m>0;
+s=W("M60 60H330V200H60V60M330 60H420V200H330")+Sr(60,130,n(x)+" V")+Rs(140,60,e?"470 Ω":"1 kΩ")+W((up?"M318 138H342L330 118ZM318 118H342":"M318 118H342L330 138ZM318 138H342")+(e?"l5 -6M318 "+(up?118:138)+"l-5 6":""))+Mt(420,130,"V",n(reg?c[1]:c[0])+" V");
+s+=reg?W("M420 60H520V200H420")+`<rect x="510" y="106" width="20" height="48"/>`+T(520,98,"R_L "+p+" Ω"):Mt(230,60,"A",n(c[1])+(!e&&m?" µA":" mA"))}
+else if(e==5){s=W("M60 60H320V200H60V60M540 150H335L320 135M540 150V200H320")+Sr(60,130,n(x)+" V")+Rs(140,60,"1 kΩ")+Mt(230,60,"A",n(c[1])+" mA")+W("M308 108H332L320 128ZM308 128H332")+Rs(480,150,"1 kΩ")+Mt(400,150,"A",p+" mA","r")+Sr(540,178,"V_G")+W("M320 60H380V200")+Mt(380,100,"V",n(c[0])+" V")}
+else{const bjt=e==2,u=e==6,fet=!bjt&&!u,tr=m%2==1;
+let vin,vout,iin,iout;
+if(bjt){vin=tr?c[0]:null;vout=tr?p:c[0];iin=(tr?c[1]:p)+"";iout=tr?null:c[1]}
+if(fet){vin=tr?c[0]:p;vout=tr?10:c[0];iout=c[1]}
+if(u){vin=c[1];vout=p;iin=n(c[0])}
+const rv=e==3||(e==4&&vin<0);
+s=W("M60 120H"+(bjt?310:fet?(e==4?304:312):300)+"M60 120V200H540V40H320V95M320 145V200M270 120V200M380 40V200");
+s+=Sr(60,160,bjt?"V_BB":u?"V_EE":"V_GG",rv)+Rs(140,120,bjt?"100 kΩ":"1 kΩ")+Sr(540,120,bjt?"V_CC":u?"V_BB":"V_DD");
+if(!fet)s+=Mt(215,120,"A",bjt?f(+iin)+" µA":iin+" mA");
+if(!u)s+=Mt(435,40,"A",iout==null?"":n(iout)+" mA","r");
+if(bjt)s+=Rs(495,40,"1 kΩ")+W("M310 103V137M310 112L320 95M310 128L320 145M312 137L320 145L318 134")+T(345,124,"BC107");
+if(e==3)s+=W("M312 98V142M312 105H320V95M312 135H320V145M302 115L312 120L302 125")+T(348,124,"JFET");
+if(e==4)s+=W("M304 102V138M312 105H320V95M312 135H320V145"+(m>1?"M312 98V142":"M312 98V112M312 115V125M312 128V142"))+T(355,124,"MOSFET");
+if(u)s+=W("M312 98V142M300 120L312 134M312 105H320V95M312 140H320V145M302 131L312 134L309 124")+T(345,124,"UJT");
+s+=Mt(270,165,"V",vin==null?"":n(Math.abs(vin))+" V",rv?"b":"t")+Mt(380,120,"V",n(vout)+" V")}
+$("circ").innerHTML=s}
+function draw(){const px=+$("x").value,pp=+$("p").value;circuit(out(px,pp),on?px:0,on||e==1?pp:0);$("rec").disabled=!on;if(document.activeElement!=$("num"))$("num").value=f(px);const E0=E[e],M=E0.m[m],p=+$("p").value,x=+$("x").value,lo=+$("x").min,hi=M[3],
+xm=M[7]?M[7][0]:E0.xm,xa=xm||hi,left=xm?0:lo,X=v=>50+(v-left)/(xa-left)*530,Y=v=>320-min(v,M[4])/M[4]*300;
+let s="";for(let i=0;i<=10;i++){const a=50+53*i,b=320-30*i;s+=`<path d="M${a} 20V320M50 ${b}H580" stroke="var(--grid)"/>`;if(i%2==0)s+=`<text x="${a}" y="336" text-anchor="middle">${f(left+(xa-left)*i/10)}</text><text x="44" y="${b+4}" text-anchor="end">${f(M[4]*i/10)}</text>`}
+let d="";for(let i=0;i<=400;i++){const q=M[6](lo+((t?x:hi)-lo)*i/400,p);d+=(i?"L":"M")+X(q[0])+" "+Y(q[1])}
+const c=out(x,p),k=e+"-"+m,rows=R[k]||[],yl=M[2],xl=M[7]?M[7][1]:E0.xu||M[1];
+s+=`<path d="${d}" fill="none" stroke="var(--trace)" stroke-width="2.5"/>`+rows.map(r=>`<circle cx="${X(r[1])}" cy="${Y(r[2])}" r="3" fill="var(--ink)"/>`).join("")+`<circle cx="${X(c[0])}" cy="${Y(c[1])}" r="7" fill="none" stroke="var(--trace)" stroke-width="2"/><text x="315" y="354" text-anchor="middle">${xl}</text><text x="8" y="12">${yl}</text>`;
+$("plot").innerHTML=s;$("plot").setAttribute("aria-label",yl+" against "+xl);
+$("xl").textContent=`${M[1]}: ${f(x)}`;if(M[5])$("pl").textContent=`${M[5][0]}: ${p}`;
+$("now").innerHTML=`<span><small>${xl}</small>${c[0].toFixed(2)}</span><span><small>${yl}</small>${c[1].toFixed(2)}</span>`;
+$("tab").innerHTML=rows.length?`<table><tr><th>${M[5]?M[5][0]:"No."}</th><th>${xl}</th><th>${yl}</th></tr>${rows.map((r,i)=>`<tr><td>${M[5]?r[0]:i+1}</td><td>${f(r[1])}</td><td>${f(r[2])}</td></tr>`).join("")}</table>`:"<p>No readings yet. Move the slider, then record a reading.</p>"}
+$("x").oninput=$("p").oninput=draw;
+$("num").oninput=()=>{if($("num").value!==""){$("x").value=$("num").value;draw()}};
+$("all").onclick=()=>{const x=$("x"),p=+$("p").value,k=e+"-"+m,a=+x.min,b=+x.max;R[k]=(R[k]||[]).filter(r=>r[0]!=p&&E[e].m[m][5]);for(let i=0;i<=10;i++)R[k].push([p,...E[e].m[m][6](a+(b-a)*i/10,p)]);save();draw()};
+$("rec").onclick=()=>{const k=e+"-"+m,p=+$("p").value,c=out(+$("x").value,p);(R[k]=R[k]||[]).push([p,...c]);save();draw()};
+$("clr").onclick=()=>{delete R[e+"-"+m];save();draw()};
+$("sim").onclick=()=>{if(t){stop();draw();return}power(true);
+const x=$("x"),a=+x.min,b=+x.max,p=+$("p").value,k=e+"-"+m;let n=0;
+R[k]=(R[k]||[]).filter(r=>E[e].m[m][5]&&r[0]!=p);$("sim").textContent="Stop simulation";$("circ").classList.add("run");
+t=setInterval(()=>{x.value=a+(b-a)*n/100;if(n%10==0)R[k].push([p,...E[e].m[m][6](+x.value,p)]);if(n++==100){stop();save()}draw()},80)};
+$("pwr").onclick=()=>{stop();power(!on);draw()};
+document.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const x=$("x");x.value=+x.value+b.dataset.n*(x.max-x.min)/200;draw()});
+load();
+</script></body></html>
